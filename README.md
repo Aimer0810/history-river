@@ -118,6 +118,13 @@ python -m http.server 8080
 
 本版实现“古卷铺展 + 墨色时间长河 + 细化事件刻度 + 朝代节点 + 帝王世系 + 卷中检索 + 悬停寻迹 + 点击查看详细档案”的核心闭环，不接入外部数据、世界史、专题史或长篇百科内容。后续可在此基础上继续增加缩放、来源校勘与并立政权专题等能力。
 
+## 部署与更新
+
+- 主站：`https://tiantian-history.go.altare.global/`（Altare Sandbox `tiantian-aiops` 的 Caddy 直接托管 `/opt/history/`）。
+- 备用：`https://aimer0810.github.io/history-river/`（GitHub Pages，`main` 分支根目录，`git push` 后自动重建）。
+- 更新 Altare 主站：改动 `index.html` / `app.js` / `*.css` 后，用 `altr files put tiantian-aiops <本地文件> rootfs/opt/history/<路径>` 覆盖，无需重启 Caddy。
+- Altare 边缘会把 `.js` / `.css` 缓存 4 小时，所以每次发布需同步把 `index.html` 里各资源的 `?v=N` 统一加 1，否则访客会拿到旧脚本。
+
 ## 本地验收
 
 项目附带零依赖检查脚本，会核对节点字段、时间顺序、页面 DOM 契约、离线资源约束与脚本语法：

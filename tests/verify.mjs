@@ -206,8 +206,8 @@ requiredSelectors.forEach((selector) => {
     `主题样式缺少 ${selector}`,
   );
 });
-check(html.includes('href="./scroll-theme.css"'), "index.html 未加载古卷主题样式");
-check(html.includes('href="./core.css"'), "index.html 未加载精简基础样式");
+check(/href="\.\/scroll-theme\.css(\?[^"]*)?"/.test(html), "index.html 未加载古卷主题样式");
+check(/href="\.\/core\.css(\?[^"]*)?"/.test(html), "index.html 未加载精简基础样式");
 check(!html.includes("styles.css"), "index.html 仍在引用旧 styles.css");
 check(!existsSync(join(root, "styles.css")), "旧 styles.css 应已删除");
 check(scrollCss.includes("scroll-unroll"), "缺少古卷展开动画");
