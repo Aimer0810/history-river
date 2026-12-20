@@ -48,6 +48,7 @@
     scrollAnimationPrevBehavior: null,
     riverEnergy: 0,
     riverEnergyRaf: 0,
+    mobileNavIndex: -1,
     lastRiverScrollLeft: null,
     pointerRaf: 0,
     riverWaveRaf: 0,
@@ -1031,6 +1032,7 @@
     const fragment = document.createDocumentFragment();
     state.nodes = [];
     state.modelById = new Map();
+    state.mobileNavIndex = -1;
 
     state.dynasties.forEach((dynasty, index) => {
       const button = makeEl("button", "dynasty-node");
@@ -2730,8 +2732,11 @@
   function updateMobileNavigator(forcedIndex) {
     if (!els.mobileCurrent || state.nodes.length === 0) return;
     const index = Number.isInteger(forcedIndex) ? forcedIndex : nearestNodeIndex();
+    // 索引未变时不写 DOM：滚动事件每帧触发，重复写 textContent / 属性会持续制造样式与布局脏标记。
+    if (index === state.mobileNavIndex) return;
     const model = state.nodes[index];
     if (!model) return;
+    state.mobileNavIndex = index;
     els.mobileCurrent.textContent = `${padTwo(index + 1)} / ${padTwo(state.nodes.length)} · ${model.dynasty.name}`;
     els.mobileCurrent.setAttribute(
       "aria-label",
@@ -2962,26 +2967,33 @@
     if (state.activeId) closeDetail({ restoreFocus: false });
   }
 
-  // 滚动能量只写入外框（渐变高光层所在元素），不触碰河道 SVG。
+  // 滚动能量只改高光层自身的 opacity（独立合成层），不向祖先写 CSS 变量，避免整棵子树重算样式与重绘。
   function applyRiverEnergy(value) {
-    if (!els.viewport) return;
-    const host = els.viewport.parentElement || els.viewport;
-    host.style.setProperty("--river-energy", value);
+    if (!els.energyVeil) return;
+    const amount = clamp(Number(value) || 0, 0, 1);
+    els.energyVeil.style.opacity = (amount * 0.85).toFixed(3);
   }
 
   function boostRiverEnergy(amount) {
     if (prefersReducedMotion()) return;
     state.riverEnergy = Math.max(state.riverEnergy, clamp(amount, 0, 1));
     if (state.riverEnergyRaf) return;
-    const step = () => {
-      state.riverEnergy *= 0.92;
+    let lastTick = 0;
+    const step = (now) => {
+      // 能量高光只是氛围反馈，降到约 14fps 更新，避免滚动期间每帧写样式。
+      if (now - lastTick < 70) {
+        state.riverEnergyRaf = window.requestAnimationFrame(step);
+        return;
+      }
+      lastTick = now;
+      state.riverEnergy *= 0.72;
       applyRiverEnergy(state.riverEnergy.toFixed(3));
-      if (state.riverEnergy > 0.015) {
+      if (state.riverEnergy > 0.02) {
         state.riverEnergyRaf = window.requestAnimationFrame(step);
       } else {
         state.riverEnergy = 0;
         state.riverEnergyRaf = 0;
-        applyRiverEnergy("0");
+        applyRiverEnergy(0);
       }
     };
     state.riverEnergyRaf = window.requestAnimationFrame(step);
@@ -3423,6 +3435,7 @@
     els.riverFineAxis = document.getElementById("riverFineAxis");
     els.riverFineTicks = document.getElementById("riverFineTicks");
     els.riverFineEvents = document.getElementById("riverFineEvents");
+    els.energyVeil = document.querySelector(".river-energy-veil");
 
     const requiredKeys = [
       "app",
