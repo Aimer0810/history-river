@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="中国历史时间长河：展开一卷四千年古卷，沿墨色长河浏览主要朝代、重大事件与帝王世系。"
+    />
+    <meta name="theme-color" content="#c8beaa" />
+    <title>中国历史时间长河</title>
+    <link rel="stylesheet" href="./core.css" />
+    <link rel="stylesheet" href="./scroll-theme.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#riverViewport">跳到时间长河</a>
+
+    <div class="app" id="app">
+      <div class="scroll-frame" id="scrollFrame">
+        <div class="scroll-rod scroll-rod--left" aria-hidden="true"></div>
+        <div class="scroll-sheet" id="scrollSheet">
+          <header class="hero">
+            <div class="hero__mark" aria-hidden="true">
+              <span>史</span>
+            </div>
+            <div class="hero__content">
+              <p class="hero__eyebrow">CHRONO SCROLL · 四千年历史长卷</p>
+              <h1>中国历史时间长河</h1>
+              <p class="hero__lead">
+                展一卷四千年河山，阅朝代更迭、帝王世系与文明转折。移动指针寻迹，点击节点启阅卷中档案。
+              </p>
+              <ul class="hero__meta" aria-label="卷中信息">
+                <li><span class="meta-dot" aria-hidden="true"></span><span id="dynastyCount">20</span> 个朝代节点</li>
+                <li><span class="meta-dot" aria-hidden="true"></span><span id="rulerCount">421</span> 条君主记录</li>
+                <li><span class="meta-dot" aria-hidden="true"></span>约前 2070 — 1912</li>
+              </ul>
+            </div>
+          </header>
+
+          <main class="timeline-stage">
+        <div class="timeline-toolbar" aria-label="时间长河工具栏">
+          <p class="timeline-toolbar__hint" id="usageHint">
+            拖动长卷 · 悬停寻迹 · 点击节点启阅历史档案
+          </p>
+          <div class="timeline-toolbar__actions">
+            <div class="timeline-legend" aria-hidden="true">
+              <span class="legend-item">
+                <span class="legend-swatch legend-swatch--hover"></span>寻迹
+              </span>
+              <span class="legend-item">
+                <span class="legend-swatch legend-swatch--select"></span>启阅
+              </span>
+            </div>
+            <button class="search-trigger" id="openSearch" type="button" aria-haspopup="dialog" aria-controls="searchDialog" aria-expanded="false">
+              <svg viewBox="0 0 20 20" aria-hidden="true">
+                <circle cx="8.8" cy="8.8" r="5.2" />
+                <path d="m12.7 12.7 4 4" />
+              </svg>
+              <span>检索</span>
+              <kbd>/</kbd>
+            </button>
+            <button class="landscape-button" id="landscapeMode" type="button">
+              <svg viewBox="0 0 20 20" aria-hidden="true">
+                <rect x="6" y="3" width="8" height="14" rx="1.5" />
+                <path d="M4 8.5A6.2 6.2 0 0 0 6.7 14" />
+                <path d="M4.2 11.4 2.7 8.7 5.6 8.1" />
+              </svg>
+              <span>横屏全屏</span>
+            </button>
+            <button class="reset-button" id="resetView" type="button">
+              <svg viewBox="0 0 20 20" aria-hidden="true">
+                <path d="M4.5 8.2A6.2 6.2 0 1 1 5.8 14" />
+                <path d="M4.4 4.6v3.8h3.8" />
+              </svg>
+              回到起点
+            </button>
+          </div>
+        </div>
+
+        <section
+          class="river-shell"
+          aria-labelledby="riverTitle"
+        >
+          <div class="river-shell__caption">
+            <div>
+              <p class="section-kicker">四千年长河 · TIME RIVER</p>
+              <h2 id="riverTitle">沿墨色长河，读历代兴替</h2>
+            </div>
+            <p class="river-shell__scale" aria-label="时间方向">
+              <span>前 2070</span>
+              <span class="scale-line" aria-hidden="true"></span>
+              <span>公元 1912</span>
+            </p>
+          </div>
+
+          <div class="river-viewport-frame">
+            <div
+              class="river-viewport"
+              id="riverViewport"
+              tabindex="0"
+              role="region"
+              aria-label="中国历史时间长河，可横向滚动并使用左右方向键浏览"
+            >
+              <div class="river-track" id="riverTrack">
+                <svg
+                  class="river-svg"
+                  id="riverSvg"
+                  xmlns="http://www.w3.org/2000/svg"
+                  preserveAspectRatio="none"
+                  aria-hidden="true"
+                ></svg>
+                <div class="river-comets" id="riverComets" aria-hidden="true"></div>
+                <div class="river-nodes" id="riverNodes"></div>
+                <div class="river-fineband" id="riverFineband" aria-label="时间河细化坐标">
+                  <div class="river-fineband__axis" id="riverFineAxis" aria-hidden="true"></div>
+                  <div class="river-fineband__ticks" id="riverFineTicks" aria-hidden="true"></div>
+                  <div class="river-fineband__events" id="riverFineEvents"></div>
+                </div>
+              </div>
+              <div
+                class="hover-card"
+                id="hoverCard"
+                role="tooltip"
+                hidden
+              ></div>
+            </div>
+            <div class="river-scan-overlay" aria-hidden="true">
+              <span class="river-hud">长卷已启 · 翰墨流光</span>
+              <span class="river-scan-beam"></span>
+            </div>
+          </div>
+
+          <div class="river-shell__foot">
+            <p>
+              <span class="foot-key">读图</span>
+              长卷依通行历史分期铺陈；并立与短暂政权在相关档案中注明。
+            </p>
+            <p class="scroll-cue" aria-hidden="true">
+              <span class="scroll-cue__line"></span>
+              向卷尾展阅
+            </p>
+          </div>
+        </section>
+
+      </main>
+
+          <footer class="page-footer">
+            <p>
+              说明：本页面以一轴古卷承载中国历史概览。夏代沿用传统纪年并标注“约”；并立与短暂政权在相关朝代档案中说明。
+            </p>
+            <p class="page-footer__mark">CHRONO SCROLL · 公元前 2070 — 公元 1912</p>
+          </footer>
+        </div>
+        <div class="scroll-rod scroll-rod--right" aria-hidden="true"></div>
+      </div>
+
+      <nav class="mobile-navigator" id="mobileNavigator" aria-label="移动端朝代浏览">
+        <button class="mobile-nav__arrow" id="mobilePrev" type="button" aria-label="上一朝代">‹</button>
+        <button class="mobile-nav__current" id="mobileCurrent" type="button" aria-label="启阅当前朝代档案">01 / 20 · 夏</button>
+        <button class="mobile-nav__arrow" id="mobileNext" type="button" aria-label="下一朝代">›</button>
+        <button class="mobile-nav__index" id="mobileIndex" type="button" aria-label="打开朝代目录">目录</button>
+      </nav>
+
+      <div class="detail-backdrop" id="detailBackdrop" hidden></div>
+
+      <aside
+        class="detail-panel"
+        id="detailPanel"
+        role="dialog"
+        aria-modal="false"
+        aria-hidden="true"
+        aria-label="朝代详情"
+      >
+        <span class="detail-sheet-handle" id="detailHandle" aria-hidden="true"></span>
+        <div class="detail-panel__topline">
+          <p class="detail-panel__eyebrow">卷中档案 · CHRONO RECORD</p>
+          <button
+            class="detail-close"
+            id="closeDetail"
+            type="button"
+            aria-label="关闭朝代详情"
+          >
+            <svg viewBox="0 0 20 20" aria-hidden="true">
+              <path d="M5 5l10 10M15 5 5 15" />
+            </svg>
+          </button>
+        </div>
+        <div
+          class="detail-panel__content"
+          id="detailContent"
+        ></div>
+        <p class="sr-only" id="detailAnnounce" role="status" aria-live="polite"></p>
+      </aside>
+
+      <div
+        class="search-modal"
+        id="searchDialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="searchTitle"
+        hidden
+      >
+        <div class="search-modal__backdrop" data-search-close></div>
+        <section class="search-panel">
+          <div class="search-panel__head">
+            <div>
+              <p class="section-kicker">CHRONO SCROLL INDEX</p>
+              <h2 id="searchTitle">卷中检索</h2>
+            </div>
+            <button class="search-close" id="closeSearch" type="button" aria-label="关闭检索">
+              <svg viewBox="0 0 20 20" aria-hidden="true">
+                <path d="M5 5l10 10M15 5 5 15" />
+              </svg>
+            </button>
+          </div>
+          <div class="search-field">
+            <svg viewBox="0 0 20 20" aria-hidden="true">
+              <circle cx="8.8" cy="8.8" r="5.2" />
+              <path d="m12.7 12.7 4 4" />
+            </svg>
+            <input
+              id="searchInput"
+              type="search"
+              placeholder="搜索朝代、君主、年号、都城或事件…"
+              aria-label="搜索朝代、君主、年号、都城或事件"
+              autocomplete="off"
+              spellcheck="false"
+            />
+            <kbd>Esc</kbd>
+          </div>
+          <div class="search-scopes" id="searchScopes" role="group" aria-label="筛选结果类型">
+            <button type="button" class="search-scope is-active" data-search-scope="all" aria-pressed="true">全部</button>
+            <button type="button" class="search-scope" data-search-scope="dynasty" aria-pressed="false">朝代</button>
+            <button type="button" class="search-scope" data-search-scope="ruler" aria-pressed="false">君主</button>
+            <button type="button" class="search-scope" data-search-scope="event" aria-pressed="false">事件</button>
+          </div>
+          <p class="search-status" id="searchStatus" role="status"></p>
+          <div class="search-results" id="searchResults"></div>
+          <p class="search-foot">↑ ↓ 选择 · Enter 打开 · Esc 关闭</p>
+        </section>
+      </div>
+
+      <div class="rotate-hint" id="rotateHint" role="status" hidden>
+        请将手机横过来查看长卷
+      </div>
+    </div>
+
+    <noscript>
+      <p class="noscript-note">此古卷交互需要启用 JavaScript 才能展开时间长河与历史档案。</p>
+    </noscript>
+
+    <script src="./data/dynasties.js"></script>
+    <script src="./data/chronology.js"></script>
+    <script src="./data/rulers-early.js"></script>
+    <script src="./data/rulers-middle.js"></script>
+    <script src="./data/rulers-late.js"></script>
+    <script src="./app.js"></script>
+  </body>
+</html>

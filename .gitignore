@@ -1,0 +1,5 @@
+.workbuddy/
+tests/artifacts/
+node_modules/
+Thumbs.db
+.DS_Store
