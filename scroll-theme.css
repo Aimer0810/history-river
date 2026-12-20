@@ -836,7 +836,6 @@ body::after {
   box-shadow:
     0 6px 16px rgba(68, 41, 13, 0.16),
     inset 0 0 14px rgba(255, 248, 231, 0.42);
-  backdrop-filter: blur(4px);
 }
 
 .dynasty-node__label {
@@ -3540,4 +3539,148 @@ body.search-open {
   .hero__meta li:last-child {
     grid-column: 1 / -1;
   }
+}
+
+/* ------------------------------------------------------------------ */
+/* Render performance pass: layered river + compositor-friendly motion */
+/* ------------------------------------------------------------------ */
+
+/* 运动层与静态覆盖层：与基础 SVG 同尺寸叠放，无滤镜、无内部动画 */
+.river-svg--flow,
+.river-svg--overlay {
+  pointer-events: none;
+}
+
+/* 笔触纹理：整层平移交给合成器，SVG 内部路径保持静止 */
+.river-strokes-layer {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  animation: river-strokes-flow 11s linear infinite;
+  will-change: transform;
+}
+
+.river-strokes-svg {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.river-mists {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* 关闭 SVG 子元素上的无限动画：它们每帧都会让整条 4203px 的 SVG 重新光栅化 */
+.river-path--wash,
+.river-path--body,
+.river-channel,
+.river-channel-glow,
+.river-flow,
+.river-ripple,
+.river-surge,
+.river-particle,
+.river-data-glint,
+.river-reed,
+.river-strokes {
+  animation: none !important;
+}
+
+/* 静态底层：模糊只计算一次 */
+.river-path--wash {
+  filter: blur(10px);
+}
+
+.river-deep {
+  filter: blur(4px);
+}
+
+.river-channel-glow {
+  fill: none;
+  stroke: rgba(255, 244, 210, 0.55);
+  stroke-width: 5px;
+  stroke-linecap: round;
+  opacity: 0.4;
+  filter: blur(3px);
+}
+
+/* 运动层去掉滤镜，仅保留渐变与描边 */
+.river-path--body {
+  opacity: 0.7;
+}
+
+.river-channel {
+  opacity: 0.38;
+}
+
+.river-surge {
+  filter: none;
+}
+
+/* 粒子与流光改用径向渐晕，替代 drop-shadow */
+.river-particle {
+  fill: url("#river-particle-glow");
+  opacity: 0.84;
+  filter: none;
+}
+
+.river-particle:nth-child(3n) {
+  fill: url("#river-particle-rose");
+  opacity: 0.8;
+  filter: none;
+}
+
+.river-data-glint {
+  fill: url("#river-glint-glow");
+  opacity: 0.66;
+  filter: none;
+}
+
+/* 墨雾移到 HTML 合成层：径向渐变替代 SVG blur */
+.river-mist {
+  position: absolute;
+  display: block;
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    rgba(250, 244, 228, 0.72) 0%,
+    rgba(250, 244, 228, 0.34) 54%,
+    rgba(250, 244, 228, 0) 100%
+  );
+  opacity: 0.52;
+  filter: none;
+  animation: ink-mist-drift 9s ease-in-out infinite alternate;
+  will-change: transform, opacity;
+}
+
+/* 入卷揭卷动画结束后释放 clip-path 合成层 */
+.scroll-sheet.is-unrolled {
+  animation: none;
+  clip-path: none;
+}
+
+/* 滚动速度反馈改由独立图层透明度承载，不再驱动河道 SVG 重绘 */
+.river-energy-veil {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 250, 232, 0) 8%,
+    rgba(255, 245, 215, 0.16) 42%,
+    rgba(255, 246, 222, 0.05) 78%,
+    transparent
+  );
+  opacity: calc(var(--river-energy, 0) * 0.85);
+  will-change: opacity;
 }

@@ -369,6 +369,12 @@
   /* ------------------------------------------------------------------ */
 
   function buildRiverSvg() {
+    const track = els.svg ? els.svg.parentElement : null;
+    ["riverFlowSvg", "riverStrokesLayer", "riverMists", "riverOverlaySvg"].forEach((id) => {
+      const stale = document.getElementById(id);
+      if (stale) stale.remove();
+    });
+
     els.svg.replaceChildren();
     Object.keys(riverPaths).forEach((key) => delete riverPaths[key]);
 
@@ -417,35 +423,115 @@
     defs.append(sheenGradient);
     els.svg.append(defs);
 
-    const layers = [
+    const addLayers = (svg, layers) => {
+      layers.forEach(([key, tagName, className]) => {
+        const element = document.createElementNS(SVG_NS, tagName);
+        element.setAttribute("class", className);
+        if (tagName === "path") element.setAttribute("d", "");
+        svg.append(element);
+        riverPaths[key] = element;
+      });
+    };
+
+    const makeSvgLayer = (id, className) => {
+      const svg = document.createElementNS(SVG_NS, "svg");
+      svg.setAttribute("id", id);
+      svg.setAttribute("class", className);
+      svg.setAttribute("preserveAspectRatio", "none");
+      svg.setAttribute("aria-hidden", "true");
+      return svg;
+    };
+
+    // 静态底层：只绘制一次，模糊滤镜不会被反复重算。
+    addLayers(els.svg, [
       ["wash", "path", "river-path river-path--wash"],
-      ["body", "path", "river-path river-path--body"],
       ["deep", "path", "river-deep"],
-      ["mist", "g", "river-mists"],
+      ["channelGlow", "path", "river-channel-glow"],
+    ]);
+
+    // 运动层：只放无滤镜、由 JS 降频重绘的河道路径。
+    els.flowSvg = makeSvgLayer("riverFlowSvg", "river-svg river-svg--flow");
+    addLayers(els.flowSvg, [
+      ["body", "path", "river-path river-path--body"],
       ["highlight", "path", "river-highlight"],
       ["channel", "path", "river-channel"],
-      ["strokes", "g", "river-strokes"],
-      ["particles", "g", "river-particles"],
       ["shoreTop", "path", "river-shore river-shore--top"],
       ["shoreBottom", "path", "river-shore river-shore--bottom"],
-      ["bankEchoTop", "path", "river-bank-echo river-bank-echo--top"],
-      ["bankEchoBottom", "path", "river-bank-echo river-bank-echo--bottom"],
-      ["reeds", "g", "river-reeds"],
       ["flowA", "path", "river-flow river-flow--a"],
       ["flowB", "path", "river-flow river-flow--b"],
       ["flowC", "path", "river-flow river-flow--c"],
-      ["surge", "path", "river-surge"],
+    ]);
+
+    // 笔触纹理：整体平移交给独立合成层，内部路径保持静止。
+    els.strokesLayer = makeEl("div", "river-strokes-layer");
+    els.strokesLayer.id = "riverStrokesLayer";
+    els.strokesLayer.setAttribute("aria-hidden", "true");
+    els.strokesSvg = makeSvgLayer("riverStrokesSvg", "river-strokes-svg");
+    const strokesGroup = document.createElementNS(SVG_NS, "g");
+    strokesGroup.setAttribute("class", "river-strokes");
+    els.strokesSvg.append(strokesGroup);
+    els.strokesLayer.append(els.strokesSvg);
+    riverPaths.strokes = strokesGroup;
+
+    // 墨雾：HTML 图层 + 径向渐变，替代 SVG blur 滤镜。
+    els.mists = makeEl("div", "river-mists");
+    els.mists.id = "riverMists";
+    els.mists.setAttribute("aria-hidden", "true");
+    riverPaths.mist = els.mists;
+
+    // 静态覆盖层：粒子、芦苇、岸线回声、细波与涌光，一次绘制。
+    els.overlaySvg = makeSvgLayer("riverOverlaySvg", "river-svg river-svg--overlay");
+    const overlayDefs = document.createElementNS(SVG_NS, "defs");
+    const addGlow = (id, stops) => {
+      const gradient = document.createElementNS(SVG_NS, "radialGradient");
+      gradient.setAttribute("id", id);
+      gradient.setAttribute("cx", "50%");
+      gradient.setAttribute("cy", "50%");
+      gradient.setAttribute("r", "50%");
+      stops.forEach(([offset, color, opacity]) => {
+        const stop = document.createElementNS(SVG_NS, "stop");
+        stop.setAttribute("offset", offset);
+        stop.setAttribute("stop-color", color);
+        stop.setAttribute("stop-opacity", opacity);
+        gradient.append(stop);
+      });
+      overlayDefs.append(gradient);
+    };
+    addGlow("river-particle-glow", [
+      ["0%", "#ffecc0", "0.95"],
+      ["24%", "#ffe8b6", "0.72"],
+      ["58%", "#e2b877", "0.2"],
+      ["100%", "#e2b877", "0"],
+    ]);
+    addGlow("river-particle-rose", [
+      ["0%", "#f6d7bf", "0.95"],
+      ["24%", "#ecb9a1", "0.7"],
+      ["58%", "#c4735c", "0.18"],
+      ["100%", "#c4735c", "0"],
+    ]);
+    addGlow("river-glint-glow", [
+      ["0%", "#fff6dd", "0.92"],
+      ["38%", "#ffe9bd", "0.5"],
+      ["100%", "#ffe9bd", "0"],
+    ]);
+    els.overlaySvg.append(overlayDefs);
+    addLayers(els.overlaySvg, [
+      ["reeds", "g", "river-reeds"],
       ["rippleTop", "path", "river-ripple river-ripple--top"],
       ["rippleBottom", "path", "river-ripple river-ripple--bottom"],
-    ];
+      ["bankEchoTop", "path", "river-bank-echo river-bank-echo--top"],
+      ["bankEchoBottom", "path", "river-bank-echo river-bank-echo--bottom"],
+      ["surge", "path", "river-surge"],
+      ["particles", "g", "river-particles"],
+    ]);
 
-    layers.forEach(([key, tagName, className]) => {
-      const element = document.createElementNS(SVG_NS, tagName);
-      element.setAttribute("class", className);
-      if (tagName === "path") element.setAttribute("d", "");
-      els.svg.append(element);
-      riverPaths[key] = element;
-    });
+    if (track) {
+      let anchor = els.svg;
+      [els.flowSvg, els.strokesLayer, els.mists, els.overlaySvg].forEach((layer) => {
+        anchor.after(layer);
+        anchor = layer;
+      });
+    }
   }
 
   /**
@@ -558,19 +644,20 @@
       const cy = riverCenterlineY(cx, height) + lane * halfWidth * 1.25;
 
       if (index % 6 === 0) {
+        // 流光改用径向渐晕填充（无滤镜），ry 放大承载柔光范围。
         const glint = document.createElementNS(SVG_NS, "ellipse");
         glint.setAttribute("class", "river-data-glint");
         glint.setAttribute("cx", cx.toFixed(1));
         glint.setAttribute("cy", cy.toFixed(1));
         glint.setAttribute("rx", (8 + (index % 4) * 4).toFixed(1));
-        glint.setAttribute("ry", "0.9");
+        glint.setAttribute("ry", "2.6");
         group.append(glint);
       } else {
         const particle = document.createElementNS(SVG_NS, "circle");
         particle.setAttribute("class", "river-particle");
         particle.setAttribute("cx", cx.toFixed(1));
         particle.setAttribute("cy", cy.toFixed(1));
-        particle.setAttribute("r", (0.75 + (index % 4) * 0.28).toFixed(2));
+        particle.setAttribute("r", (2.6 + (index % 4) * 0.85).toFixed(2));
         group.append(particle);
       }
       index += 1;
@@ -578,9 +665,9 @@
   }
 
   function buildRiverMists(width, height) {
-    const group = riverPaths.mist;
-    if (!group) return;
-    group.replaceChildren();
+    const layer = riverPaths.mist;
+    if (!layer) return;
+    layer.replaceChildren();
 
     let index = 0;
     for (let x = 180; x < width - 100; x += 372) {
@@ -588,13 +675,14 @@
       const center = riverCenterlineY(x, height);
       const cx = x + ((index * 53) % 96);
       const cy = center + (((index * 31) % 7) / 6 - 0.5) * halfWidth * 1.15;
-      const mist = document.createElementNS(SVG_NS, "ellipse");
-      mist.setAttribute("class", "river-mist");
-      mist.setAttribute("cx", cx.toFixed(1));
-      mist.setAttribute("cy", cy.toFixed(1));
-      mist.setAttribute("rx", (48 + (index % 5) * 15).toFixed(1));
-      mist.setAttribute("ry", (8 + (index % 4) * 3.2).toFixed(1));
-      group.append(mist);
+      const rx = 48 + (index % 5) * 15;
+      const ry = 8 + (index % 4) * 3.2;
+      const mist = makeEl("div", "river-mist");
+      mist.style.left = `${(cx - rx).toFixed(1)}px`;
+      mist.style.top = `${(cy - ry).toFixed(1)}px`;
+      mist.style.width = `${(rx * 2).toFixed(1)}px`;
+      mist.style.height = `${(ry * 2).toFixed(1)}px`;
+      layer.append(mist);
       index += 1;
     }
   }
@@ -707,23 +795,6 @@
     const { width, height } = metrics;
     const waveTime = Number.isFinite(time) ? time : 0;
 
-    riverPaths.wash.setAttribute(
-      "d",
-      buildRiverBand(
-        width,
-        height,
-        (x, h, w) =>
-          riverTopOffset(x, h, w) +
-          riverWaveShift(x, waveTime, 0.1, 6.5) -
-          w * 0.18 -
-          3,
-        (x, h, w) =>
-          riverBottomOffset(x, h, w) +
-          riverWaveShift(x, waveTime, 2.3, 6) +
-          w * 0.16 +
-          3,
-      ),
-    );
     riverPaths.body.setAttribute(
       "d",
       buildRiverBand(
@@ -733,21 +804,6 @@
           riverTopOffset(x, h, w) + riverWaveShift(x, waveTime, 0.1, 5.5),
         (x, h, w) =>
           riverBottomOffset(x, h, w) + riverWaveShift(x, waveTime, 2.3, 5.2),
-      ),
-    );
-    riverPaths.deep.setAttribute(
-      "d",
-      buildRiverBand(
-        width,
-        height,
-        (x, h, w) =>
-          w * 0.12 +
-          Math.sin(x * 0.0085 + 0.7) * w * 0.08 +
-          riverWaveShift(x, waveTime, 1.15, 5.8),
-        (x, h, w) =>
-          riverBottomOffset(x, h, w) -
-          w * 0.14 +
-          riverWaveShift(x, waveTime, 3.1, 5.4),
       ),
     );
     riverPaths.highlight.setAttribute(
@@ -794,30 +850,6 @@
           riverBottomOffset(x, h, w) + riverWaveShift(x, waveTime, 2.3, 5.2),
       ),
     );
-    riverPaths.bankEchoTop.setAttribute(
-      "d",
-      buildRiverLine(
-        width,
-        height,
-        (x, h, w) =>
-          riverTopOffset(x, h, w) +
-          riverWaveShift(x, waveTime, 0.34, 6.2) -
-          6 -
-          (Math.sin(x * 0.041 + 0.7) + 1) * 2.2,
-      ),
-    );
-    riverPaths.bankEchoBottom.setAttribute(
-      "d",
-      buildRiverLine(
-        width,
-        height,
-        (x, h, w) =>
-          riverBottomOffset(x, h, w) +
-          riverWaveShift(x, waveTime, 2.58, 6) +
-          6 +
-          (Math.sin(x * 0.037 + 2.1) + 1) * 2.2,
-      ),
-    );
     riverPaths.flowA.setAttribute(
       "d",
       buildRiverLine(
@@ -851,25 +883,62 @@
           riverWaveShift(x, waveTime, 3.2, 9),
       ),
     );
-    riverPaths.surge.setAttribute(
+  }
+
+  // 静态底/覆层路径只在布局变化时计算一次（冻结波形相位），不参与逐帧重绘。
+  function drawStaticRiverGeometry(metrics) {
+    if (!riverPaths.wash) return;
+
+    const { width, height } = metrics;
+
+    riverPaths.wash.setAttribute(
+      "d",
+      buildRiverBand(
+        width,
+        height,
+        (x, h, w) => riverTopOffset(x, h, w) - w * 0.18 - 3,
+        (x, h, w) => riverBottomOffset(x, h, w) + w * 0.16 + 3,
+      ),
+    );
+    riverPaths.deep.setAttribute(
+      "d",
+      buildRiverBand(
+        width,
+        height,
+        (x, h, w) => w * 0.12 + Math.sin(x * 0.0085 + 0.7) * w * 0.08,
+        (x, h, w) => riverBottomOffset(x, h, w) - w * 0.14,
+      ),
+    );
+    riverPaths.channelGlow.setAttribute(
+      "d",
+      buildRiverLine(width, height, (x, h, w) => Math.sin(x * 0.009 + 0.6) * w * 0.11),
+    );
+    riverPaths.bankEchoTop.setAttribute(
       "d",
       buildRiverLine(
         width,
         height,
-        (x, h, w) =>
-          Math.sin(x * 0.009 + 0.6) * w * 0.11 +
-          riverWaveShift(x, waveTime, 0.45, 8.2),
+        (x, h, w) => riverTopOffset(x, h, w) - 6 - (Math.sin(x * 0.041 + 0.7) + 1) * 2.2,
       ),
+    );
+    riverPaths.bankEchoBottom.setAttribute(
+      "d",
+      buildRiverLine(
+        width,
+        height,
+        (x, h, w) => riverBottomOffset(x, h, w) + 6 + (Math.sin(x * 0.037 + 2.1) + 1) * 2.2,
+      ),
+    );
+    riverPaths.surge.setAttribute(
+      "d",
+      buildRiverLine(width, height, (x, h, w) => Math.sin(x * 0.009 + 0.6) * w * 0.11),
     );
     riverPaths.rippleTop.setAttribute(
       "d",
       buildRiverLine(
         width,
         height,
-        (x, h, w) =>
-          riverTopOffset(x, h, w) * 0.72 +
-          Math.sin(x * 0.04) * 1.6 +
-          riverWaveShift(x, waveTime, 0.58, 8),
+        (x, h, w) => riverTopOffset(x, h, w) * 0.72 + Math.sin(x * 0.04) * 1.6,
       ),
     );
     riverPaths.rippleBottom.setAttribute(
@@ -877,10 +946,7 @@
       buildRiverLine(
         width,
         height,
-        (x, h, w) =>
-          riverBottomOffset(x, h, w) * 0.78 +
-          Math.sin(x * 0.036 + 1.8) * 1.6 +
-          riverWaveShift(x, waveTime, 2.7, 7.8),
+        (x, h, w) => riverBottomOffset(x, h, w) * 0.78 + Math.sin(x * 0.036 + 1.8) * 1.6,
       ),
     );
   }
@@ -905,7 +971,8 @@
 
     let lastFrame = 0;
     const frame = (now) => {
-      if (state.riverMetrics && now - lastFrame >= 50) {
+      // 降频到约 11fps：缓慢波动无需 20fps 重绘整条河道。
+      if (state.riverMetrics && now - lastFrame >= 90) {
         state.riverWaveTime = now / 1000;
         drawRiverGeometry(state.riverMetrics, state.riverWaveTime);
         lastFrame = now;
@@ -936,9 +1003,10 @@
 
     state.riverMetrics = metrics;
     state.riverWaveTime = Number.isFinite(state.riverWaveTime) ? state.riverWaveTime : 0;
+    const { width, height } = metrics;
+    drawStaticRiverGeometry(metrics);
     drawRiverGeometry(metrics, state.riverWaveTime);
 
-    const { width, height } = metrics;
     buildRiverMists(width, height);
     buildRiverStrokes(width, height);
     buildRiverParticles(width, height);
@@ -949,7 +1017,9 @@
       (x, h, w) => Math.sin(x * 0.009 + 0.6) * w * 0.11,
     );
     renderRiverComets(centerPath);
-    els.svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+    [els.svg, els.flowSvg, els.overlaySvg, els.strokesSvg].forEach((svg) => {
+      if (svg) svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+    });
     syncRiverMotion();
   }
 
@@ -2892,21 +2962,26 @@
     if (state.activeId) closeDetail({ restoreFocus: false });
   }
 
+  // 滚动能量只写入外框（渐变高光层所在元素），不触碰河道 SVG。
+  function applyRiverEnergy(value) {
+    if (!els.viewport) return;
+    const host = els.viewport.parentElement || els.viewport;
+    host.style.setProperty("--river-energy", value);
+  }
+
   function boostRiverEnergy(amount) {
     if (prefersReducedMotion()) return;
     state.riverEnergy = Math.max(state.riverEnergy, clamp(amount, 0, 1));
     if (state.riverEnergyRaf) return;
     const step = () => {
       state.riverEnergy *= 0.92;
-      if (els.viewport) {
-        els.viewport.style.setProperty("--river-energy", state.riverEnergy.toFixed(3));
-      }
+      applyRiverEnergy(state.riverEnergy.toFixed(3));
       if (state.riverEnergy > 0.015) {
         state.riverEnergyRaf = window.requestAnimationFrame(step);
       } else {
         state.riverEnergy = 0;
         state.riverEnergyRaf = 0;
-        if (els.viewport) els.viewport.style.setProperty("--river-energy", "0");
+        applyRiverEnergy("0");
       }
     };
     state.riverEnergyRaf = window.requestAnimationFrame(step);
@@ -3413,6 +3488,16 @@
     if (els.rulerCount) els.rulerCount.textContent = String(totalRulers);
     if (els.detailPanel && "inert" in els.detailPanel) els.detailPanel.inert = true;
     syncDetailPresentation();
+
+    // 入卷揭卷动画结束后释放 clip-path 合成层。
+    const scrollSheet = document.getElementById("scrollSheet");
+    if (scrollSheet) {
+      scrollSheet.addEventListener("animationend", (event) => {
+        if (event.target === scrollSheet && event.animationName === "scroll-unroll") {
+          scrollSheet.classList.add("is-unrolled");
+        }
+      });
+    }
 
     buildRiverSvg();
     renderNodes();

@@ -233,21 +233,27 @@ try {
   await sleep(3500);
 
   const motionStyles = await evaluate(`(() => ({
-    scrollUnroll: getComputedStyle(document.querySelector(".scroll-sheet")).animationName,
     rodUnroll: getComputedStyle(document.querySelector(".scroll-rod--right")).animationName,
     starGrid: getComputedStyle(document.body, "::before").animationName,
     scanBeam: getComputedStyle(document.querySelector(".river-scan-beam")).animationName,
-    riverSurge: getComputedStyle(document.querySelector(".river-surge")).animationName,
-    inkFlow: getComputedStyle(document.querySelector(".river-strokes")).animationName,
-    flowDash: getComputedStyle(document.querySelector(".river-flow")).animationName,
-    reedSway: getComputedStyle(document.querySelector(".river-reed")).animationName,
+    inkFlow: getComputedStyle(document.querySelector(".river-strokes-layer")).animationName,
+    inkMist: getComputedStyle(document.querySelector(".river-mist")).animationName,
     nodePulse: getComputedStyle(document.querySelector(".dynasty-node__pin"), "::before").animationName,
     comet: getComputedStyle(document.querySelector(".river-comet")).animationName,
-    reticle: getComputedStyle(document.querySelector(".dynasty-node__reticle")).animationName
+    reticle: getComputedStyle(document.querySelector(".dynasty-node__reticle")).animationName,
+    svgChildMotion: [".river-flow", ".river-surge", ".river-reed", ".river-particle", ".river-path--body"]
+      .map((selector) => getComputedStyle(document.querySelector(selector)).animationName),
+    sheetSettled: document.querySelector(".scroll-sheet").classList.contains("is-unrolled"),
+    sheetClip: getComputedStyle(document.querySelector(".scroll-sheet")).clipPath
   }))()`);
-  Object.entries(motionStyles).forEach(([name, animation]) => {
-    assert.notEqual(animation, "none", `缺少动态效果：${name}`);
+  ["rodUnroll", "starGrid", "scanBeam", "inkFlow", "inkMist", "nodePulse", "comet", "reticle"].forEach((name) => {
+    assert.notEqual(motionStyles[name], "none", `缺少动态效果：${name}`);
   });
+  motionStyles.svgChildMotion.forEach((animation, index) => {
+    assert.equal(animation, "none", `SVG 子元素仍在逐帧动画（第 ${index + 1} 项）`);
+  });
+  assert.equal(motionStyles.sheetSettled, true, "古卷揭卷动画结束后未释放裁剪层");
+  assert.equal(motionStyles.sheetClip, "none", "古卷揭卷动画结束后仍保留 clip-path");
   const scanPositionA = await evaluate(
     `document.querySelector(".river-scan-beam").getBoundingClientRect().left`,
   );
@@ -256,7 +262,7 @@ try {
     return { x: rect.left, y: rect.top };
   })()`);
   const inkFlowA = await evaluate(
-    `document.querySelector(".river-strokes").getBoundingClientRect().left`,
+    `document.querySelector(".river-strokes-layer").getBoundingClientRect().left`,
   );
   const riverWaveA = await evaluate(
     `document.querySelector(".river-path--body").getAttribute("d")`,
@@ -270,7 +276,7 @@ try {
     return { x: rect.left, y: rect.top };
   })()`);
   const inkFlowB = await evaluate(
-    `document.querySelector(".river-strokes").getBoundingClientRect().left`,
+    `document.querySelector(".river-strokes-layer").getBoundingClientRect().left`,
   );
   const riverWaveB = await evaluate(
     `document.querySelector(".river-path--body").getAttribute("d")`,
@@ -300,7 +306,7 @@ try {
       nodeCount: nodes.length,
       firstId: nodes[0]?.dataset.id,
       lastId: nodes.at(-1)?.dataset.id,
-      pathCount: document.querySelectorAll("#riverSvg path").length,
+      pathCount: document.querySelectorAll("#riverTrack svg path").length,
       scrollable: viewport.scrollWidth > viewport.clientWidth + 10,
       detailHidden: document.querySelector("#detailPanel").getAttribute("aria-hidden"),
       hoverHidden: document.querySelector("#hoverCard").hidden
