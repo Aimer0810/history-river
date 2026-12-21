@@ -3682,3 +3682,38 @@ body.search-open {
   opacity: 0;
   will-change: opacity;
 }
+
+/* ------------------------------------------------------------------ */
+/* 关闭所有环境装饰动效：加在 <html> 上，一次性功能反馈保留          */
+/* ------------------------------------------------------------------ */
+.no-ambient-motion body::before,
+.no-ambient-motion body::after,
+.no-ambient-motion .river-scan-beam,
+.no-ambient-motion .river-scan-overlay,
+.no-ambient-motion .river-comets,
+.no-ambient-motion .river-strokes-layer,
+.no-ambient-motion .river-mist,
+.no-ambient-motion .river-reed,
+.no-ambient-motion .river-path,
+.no-ambient-motion .river-deep,
+.no-ambient-motion .river-channel,
+.no-ambient-motion .river-flow,
+.no-ambient-motion .river-surge,
+.no-ambient-motion .river-ripple,
+.no-ambient-motion .river-particle,
+.no-ambient-motion .river-data-glint,
+.no-ambient-motion .river-channel-glow,
+.no-ambient-motion .river-strokes,
+.no-ambient-motion .dynasty-node__pin::before,
+.no-ambient-motion .dynasty-node__reticle,
+.no-ambient-motion .timeline-axis,
+.no-ambient-motion .hero__mark,
+.no-ambient-motion .active-seal,
+.no-ambient-motion .river-comet,
+.no-ambient-motion .river-fineband__axis::after,
+.no-ambient-motion .river-scan-overlay::before,
+.no-ambient-motion .river-scan-overlay::after,
+.no-ambient-motion .river-hud::before,
+.no-ambient-motion .timeline-toolbar__hint::before {
+  animation: none !important;
+}
